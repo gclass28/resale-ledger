@@ -1,0 +1,13 @@
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const C=require("../core.js");
+const item={id:"a",name:"リング",sku:"A-1",category:"アクセサリー",quantity:3,sold:1,cost:10000,acquisition:500,price:25000,feeRate:10,shipping:450,other:50,notes:'改行\nと "引用", comma'};
+test("single item and inventory calculations",()=>assert.deepEqual(C.calculate(item),{unitCost:10500,fee:2500,profit:11500,margin:46,remaining:2,inventory:21000,revenue:25000,realized:11500,potential:23000}));
+test("fractional fee rounding and zero sale margin",()=>{assert.equal(C.calculate({...item,price:101,feeRate:2.5}).fee,3);assert.equal(C.calculate({...item,price:0}).margin,null);});
+test("negative profit stays negative",()=>assert.equal(C.calculate({...item,price:100}).profit,-10910));
+test("totals",()=>assert.deepEqual(C.totals([item,{...item,id:"b",sold:3}]),{items:2,remaining:2,inventory:21000,revenue:100000,realized:46000,potential:23000}));
+test("CSV round trip with BOM, quotes, commas and newlines",()=>assert.deepEqual(C.parseCSV("\uFEFF"+C.exportCSV([item])),[item]));
+test("empty CSV round trip",()=>assert.deepEqual(C.parseCSV(C.exportCSV([])),[]));
+test("invalid data rejected",()=>{for(const x of [{...item,sold:4},{...item,quantity:0},{...item,feeRate:101},{...item,cost:-1},{...item,cost:1.1},{...item,feeRate:2.555},{...item,price:NaN}])assert.throws(()=>C.validate(x));assert.throws(()=>C.validateList([item,item]));});
+test("invalid CSV rejected",()=>{for(const csv of ["wrong",C.headers.join(",")+'\n"oops',C.headers.join(",")+"\n1,2",C.exportCSV([item]).replace('"25000"','"NaN"')])assert.throws(()=>C.parseCSV(csv));});
+test("safe integer overflow is rejected",()=>{const large={...item,quantity:100000,sold:100000,price:1000000000,cost:0,acquisition:0};assert.throws(()=>C.totals(Array.from({length:100},(_,i)=>({...large,id:String(i)}))));});
